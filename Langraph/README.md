@@ -5,7 +5,7 @@
 - `tutor-agent-lab.html`: the GUI (demo, results, comparison, checklist). One self-contained file.
 - `tutor_graph.py`: the LangGraph version of the agent.
 
-n8n and Hermes are not files. The n8n workflow lives in your n8n Cloud account (workflow "Tutor Agent"), and the Hermes skill and memory live in `C:\Users\HP\AppData\Local\hermes\` (`skills\tutor-agent\SKILL.md` and `memories\USER.md`).
+n8n and Hermes are not files. The n8n workflow lives in your n8n Cloud account (workflow "Tutor Agent"), and the Hermes skill and memory live in the Hermes data folder (`%LOCALAPPDATA%\hermes\` on Windows) (`skills\tutor-agent\SKILL.md` and `memories\USER.md`).
 
 ## Open the GUI in VS Code
 

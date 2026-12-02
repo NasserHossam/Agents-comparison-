@@ -172,7 +172,7 @@ Every tool hit rate limits from the shared free model. Each handled it different
 Requires Python 3.10+ and an [OpenRouter API key](https://openrouter.ai/keys).
 
 ```bash
-pip install langgraph langchain-openai
+pip install -r requirements.txt
 
 # macOS / Linux
 export OPENROUTER_API_KEY="your-key"
