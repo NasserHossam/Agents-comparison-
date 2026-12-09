@@ -78,7 +78,8 @@ class OpenAICompatLLM:
     def complete(self, messages: list[dict], purpose: str = "", max_tokens: int = 400) -> Completion:
         body = json.dumps({"model": self.model, "messages": messages,
                            "temperature": self.temperature, "max_tokens": max_tokens}).encode()
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json", "Accept": "application/json",
+                   "User-Agent": "agents-benchmark/1.0"}  # Cloudflare blocks the urllib default (error 1010)
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         usage = Usage(calls=1)

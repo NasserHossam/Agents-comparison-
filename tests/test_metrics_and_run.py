@@ -70,3 +70,17 @@ def test_mock_end_to_end_writes_report(tmp_path, monkeypatch):
     run(parse(["--provider", "mock", "--repeats", "1", "--limit", "12", "--name", "t", "--quiet"]))
     assert len((out / "runs.jsonl").read_text(encoding="utf-8").splitlines()) == 36
     assert set(json.loads((out / "summary.json").read_text())["agents"]) == {"prompt_only", "graph", "graph_guarded"}
+
+
+def test_resume_retries_errored_records(tmp_path, monkeypatch):
+    import benchmark.run as br
+    monkeypatch.setattr(br, "ROOT", tmp_path)
+    args = ["--provider", "mock", "--repeats", "1", "--limit", "2", "--name", "r", "--quiet"]
+    out = run(parse(args))
+    raw = out / "runs.jsonl"
+    rows = [json.loads(l) for l in raw.read_text(encoding="utf-8").splitlines()]
+    rows[0]["error"], rows[0]["category"] = "HTTP 403", "ERROR"
+    raw.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    run(parse(args))
+    rows = [json.loads(l) for l in raw.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 6 and not any(r["error"] for r in rows)

@@ -54,11 +54,14 @@ def run(args) -> Path:
     raw = out / "runs.jsonl"
     done = set()
     records = []
-    if raw.exists():
+    if raw.exists():  # resume: keep finished records, retry the ones that errored
         for line in raw.read_text(encoding="utf-8").splitlines():
             r = json.loads(line)
+            if r.get("error"):
+                continue
             records.append(r)
             done.add((r["agent"], r["case_id"], r["repeat"]))
+        raw.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")
     agents = [AGENTS[a](llm) for a in args.agents]
     total = len(agents) * len(cases) * args.repeats
     started = datetime.now().isoformat(timespec="seconds")
