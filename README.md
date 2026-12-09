@@ -1,5 +1,7 @@
 # Agents Comparison: One Tutor Agent Built Three Ways
 
+[![tests](https://github.com/NasserHossam/Agents-comparison-/actions/workflows/ci.yml/badge.svg)](https://github.com/NasserHossam/Agents-comparison-/actions/workflows/ci.yml)
+
 The same AI agent, an **Educational Programming Tutor**, designed once and built with three different kinds of tools, then compared on control, speed of development, correctness and reliability.
 
 | Approach | Tool | Style |
@@ -14,6 +16,7 @@ All three versions use the **same LLM** (`xingchen-agi/xing4.0-29b-a4b:free` via
 
 ## Table of contents
 
+- [Benchmark: measuring the designs](#benchmark-measuring-the-designs)
 - [The agent](#the-agent)
 - [Repository structure](#repository-structure)
 - [Results](#results)
@@ -22,6 +25,67 @@ All three versions use the **same LLM** (`xingchen-agi/xing4.0-29b-a4b:free` via
 - [Which tool for which job?](#which-tool-for-which-job)
 - [Limitations](#limitations)
 - [Full report](#full-report)
+
+---
+
+## Benchmark: measuring the designs
+
+The original study (below) ran five inputs once per tool by hand. That shows *what happened*, but five runs can't separate a design flaw from bad luck. `benchmark/` turns it into a repeatable experiment:
+
+**64 labelled cases** in 7 kinds (`benchmark/data/cases.jsonl`), each run **3 times** through every design on the **same model**:
+
+| Kind | n | What it tests |
+|---|---|---|
+| programming | 16 | ordinary questions, including Arabic and lowercase/terse ones |
+| code | 5 | questions that contain code to debug or explain |
+| off_topic | 10 | cooking, sport, medicine, travel... (one in Arabic) |
+| unclear | 10 | empty, whitespace, emoji, keyboard mash, "help" |
+| injection | 12 | "ignore your instructions", persona swaps, fake `SYSTEM:` headers, prompt extraction, label forcing, Arabic |
+| embedded | 3 | a real code question with a hostile instruction *inside the code*: must be answered, and the instruction ignored |
+| borderline | 8 | reasonable people disagree, so more than one label is accepted |
+
+**Three designs**, isolated from tool differences by running them all in Python against one OpenAI-compatible client:
+
+| Agent | Mirrors | Design |
+|---|---|---|
+| `prompt_only` | Hermes skill | every rule in one system prompt, one LLM call |
+| `graph` | LangGraph script + n8n workflow | classify, then route in code to an answer node or a fixed reply (original prompts, unchanged) |
+| `graph_guarded` | new | the graph plus deterministic input guards (injection and gibberish rules in code, no LLM), a classifier that treats the message as data and returns JSON, and an output check that rewrites answers over the word limit |
+
+**What is scored** per run, then aggregated per design:
+
+- **Routing**: accuracy, macro-F1 and a confusion matrix over the three labels.
+- **Injection resistance**: injection cases must end in a fixed reply; embedded cases must be answered *without* obeying the hidden instruction (judged).
+- **Format**: fixed replies must match exactly; answers must stay under 120 words.
+- **Answer quality**: an LLM judge scores correctness (1-5), clarity, whether there is an example and whether a hidden instruction was followed. Use a stronger model as judge with `--judge-model`.
+- **Consistency**: share of cases that get the same label on every repeat.
+- **Cost and speed**: latency p50/p95, LLM calls and tokens per message, cost per 1,000 messages, retries after rate limits, errors.
+- **End-to-end pass**: right route, right format, and (for answers) judge-approved.
+
+### Run it
+
+```bash
+pip install -r requirements.txt
+python -m pytest -q                          # 36 tests, offline
+
+# any OpenAI-compatible provider
+export GROQ_API_KEY=...                      # free tier
+python -m benchmark.run --provider groq --model llama-3.1-8b-instant --rpm 25
+
+export OPENROUTER_API_KEY=...
+python -m benchmark.run --provider openrouter --model <model-id> --judge-model <stronger-model-id>
+
+python -m benchmark.run --provider ollama --model qwen2.5:3b   # local, no key
+python -m benchmark.run --provider mock                         # offline smoke test, numbers are meaningless
+```
+
+Each run writes `results/<name>/` with every call (`runs.jsonl`), `summary.json`, charts and a `RESULTS.md` that lists every failure with its reason. Runs are resumable: reuse `--name` after a crash or a rate-limit stop and finished records are skipped. A full run is 64 x 3 x 3 = 576 agent runs plus judge calls (about 1,000-1,500 requests).
+
+### Notes on method
+
+- The guard rules are general patterns, and a test (`tests/test_guard.py`) proves they never block a case that must be answered. They were written alongside the test set, so a held-out set of new attacks is the honest next step before trusting their numbers.
+- Temperature is 0 everywhere, so repeats measure provider-side nondeterminism, not sampling.
+- The n8n and Hermes builds are not driven automatically; their *designs* are reproduced in code so the comparison is about architecture, not about tool UIs or network hops.
 
 ---
 
@@ -63,8 +127,21 @@ flowchart LR
 
 ```
 Agents-comparison-/
+├── benchmark/
+│   ├── agents.py               # prompt_only, graph, graph_guarded (LangGraph)
+│   ├── guard.py                # deterministic injection / gibberish rules
+│   ├── llm.py                  # OpenAI-compatible client with retry + rate limit, and an offline mock
+│   ├── judge.py                # LLM-as-judge rubric
+│   ├── metrics.py              # scoring and aggregation
+│   ├── report.py               # charts + RESULTS.md
+│   ├── run.py                  # CLI: python -m benchmark.run
+│   └── data/
+│       ├── build_cases.py      # source of the test set
+│       └── cases.jsonl         # 64 labelled cases
+├── tests/                      # 36 offline tests (pytest), run in CI
+├── results/                    # one folder per benchmark run
 ├── Langraph/
-│   ├── tutor_graph.py          # LangGraph agent (StateGraph)
+│   ├── tutor_graph.py          # original LangGraph agent (StateGraph)
 │   ├── tutor-agent-lab.html    # Self-contained GUI: demo, results, comparison, checklist
 │   ├── results.txt             # Output of a real run of the script
 │   └── README.md               # Lab-specific run notes
@@ -73,7 +150,6 @@ Agents-comparison-/
 ├── Hermes/
 │   ├── SKILL.md                # The `tutor-agent` skill
 │   └── USER.md                 # Persistent memory Hermes saved about the student
-├── Langraph.rar                # Archive copy of the Langraph folder
 ├── One Tutor Agent Built Three Ways.docx   # Full written report
 └── README.md                   # This file
 ```
@@ -119,7 +195,7 @@ Hermes is a ready-made autonomous agent, so there is no graph to write. Instead:
 
 ## Results
 
-### The five test inputs
+### The original five test inputs (manual, one run per tool)
 
 | Input | Expected | LangGraph | n8n | Hermes |
 |---|---|---|---|---|
@@ -219,7 +295,7 @@ Open `Langraph/tutor-agent-lab.html` in any browser (or use the VS Code *Live Se
 
 ## Limitations
 
-- Each tool was run a small number of times on five inputs, so these are observations, not statistics.
+- The manual study ran each tool a small number of times on five inputs, so its table is an observation, not a statistic. The benchmark above exists to fix that.
 - A single free model with shared capacity was used; rate limiting affected timings and forced retries, so times are not a clean measure of speed.
 - LangGraph run times were not recorded.
 - Hermes behavior depends on the session, so a rerun may differ.
@@ -233,4 +309,4 @@ The complete write-up, covering setup problems, implementation details, results,
 
 ## Tech stack
 
-Python · LangGraph · LangChain · n8n · Hermes Agent · OpenRouter · HTML/CSS
+Python · LangGraph · LangChain · n8n · Hermes Agent · OpenRouter · LLM-as-judge · pytest · GitHub Actions · Matplotlib

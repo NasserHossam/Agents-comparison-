@@ -1,3 +1,6 @@
-# For Langraph/tutor_graph.py
+# Agents (Langraph/tutor_graph.py and the benchmark)
 langgraph>=0.2
 langchain-openai>=0.2
+# Benchmark report and tests
+matplotlib>=3.8
+pytest>=8

@@ -16,3 +16,7 @@ Thumbs.db
 
 # Hermes lock files
 *.lock
+
+# Benchmark: offline mock runs are smoke tests, not results
+results/mock*/
+.pytest_cache/
