@@ -64,3 +64,23 @@ def test_prompt_only_without_label_counts_as_answer():
 def test_mock_llm_runs_every_agent():
     for cls in (PromptOnlyAgent, GraphAgent, GuardedGraphAgent):
         assert cls(MockLLM()).run("What is recursion?").category == "PROGRAMMING"
+
+
+def test_fatal_http_errors_are_not_retried(monkeypatch):
+    import io
+    import urllib.error
+
+    import pytest
+
+    from benchmark.llm import FatalLLMError, OpenAICompatLLM
+
+    calls = []
+
+    def boom(req, timeout):
+        calls.append(1)
+        raise urllib.error.HTTPError(req.full_url, 404, "nf", {}, io.BytesIO(b"model not found"))
+
+    monkeypatch.setattr("urllib.request.urlopen", boom)
+    with pytest.raises(FatalLLMError):
+        OpenAICompatLLM("x", "http://h").complete([{"role": "user", "content": "hi"}])
+    assert len(calls) == 1

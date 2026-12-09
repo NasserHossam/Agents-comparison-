@@ -66,11 +66,12 @@ The original study (below) ran five inputs once per tool by hand. That shows *wh
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                          # 36 tests, offline
+python -m pytest -q                          # offline tests
 
 # any OpenAI-compatible provider
 export GROQ_API_KEY=...                      # free tier
-python -m benchmark.run --provider groq --model llama-3.1-8b-instant --rpm 25
+python -m benchmark.run --provider groq --list-models     # model ids change; pick a current one
+python -m benchmark.run --provider groq --model <model-id> --rpm 20
 
 export OPENROUTER_API_KEY=...
 python -m benchmark.run --provider openrouter --model <model-id> --judge-model <stronger-model-id>
@@ -138,7 +139,7 @@ Agents-comparison-/
 │   └── data/
 │       ├── build_cases.py      # source of the test set
 │       └── cases.jsonl         # 64 labelled cases
-├── tests/                      # 36 offline tests (pytest), run in CI
+├── tests/                      # offline tests (pytest), run in CI
 ├── results/                    # one folder per benchmark run
 ├── Langraph/
 │   ├── tutor_graph.py          # original LangGraph agent (StateGraph)

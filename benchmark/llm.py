@@ -48,6 +48,10 @@ class LLMError(RuntimeError):
     pass
 
 
+class FatalLLMError(LLMError):
+    """Wrong key, model or URL: retrying or moving to the next case won't help."""
+
+
 class OpenAICompatLLM:
     def __init__(self, model: str, base_url: str, api_key: str | None = None,
                  temperature: float = 0.0, timeout: float = 120.0,
@@ -68,6 +72,14 @@ class OpenAICompatLLM:
         if key_env and not key:
             raise LLMError(f"Set the {key_env} environment variable to use '{preset}'.")
         return cls(model=model, base_url=base_url, api_key=key, **kw)
+
+    def list_models(self) -> list[str]:
+        headers = {"User-Agent": "agents-benchmark/1.0", "Accept": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        req = urllib.request.Request(f"{self.base_url}/models", headers=headers)
+        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            return sorted(m["id"] for m in json.loads(resp.read())["data"])
 
     def _throttle(self) -> None:
         wait = self.min_interval - (time.monotonic() - self._last_call)
@@ -99,6 +111,8 @@ class OpenAICompatLLM:
                 return Completion(text=text.strip(), usage=usage)
             except urllib.error.HTTPError as e:
                 retryable = e.code == 429 or e.code >= 500
+                if e.code in (401, 403, 404):
+                    raise FatalLLMError(f"HTTP {e.code}: {e.read()[:300]!r}") from e
                 if not retryable or attempt == self.max_retries:
                     raise LLMError(f"HTTP {e.code}: {e.read()[:300]!r}") from e
                 retry_after = e.headers.get("Retry-After")

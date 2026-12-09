@@ -1,7 +1,8 @@
 """Run the benchmark.
 
   python -m benchmark.run --provider openrouter --model meta-llama/llama-3.3-70b-instruct:free
-  python -m benchmark.run --provider groq --model llama-3.1-8b-instant --rpm 25
+  python -m benchmark.run --provider groq --list-models
+  python -m benchmark.run --provider groq --model <model-id> --rpm 20
   python -m benchmark.run --provider ollama --model qwen2.5:3b
   python -m benchmark.run --provider mock            # offline smoke test, numbers are meaningless
 
@@ -19,7 +20,7 @@ from pathlib import Path
 
 from .agents import AGENTS
 from .judge import judge
-from .llm import PRESETS, LLMError, MockLLM, OpenAICompatLLM
+from .llm import PRESETS, FatalLLMError, LLMError, MockLLM, OpenAICompatLLM
 from .metrics import score_record, summarize
 from .report import write_all
 
@@ -44,6 +45,10 @@ def make_llm(provider, model, rpm, base_url=None):
 
 
 def run(args) -> Path:
+    if args.list_models:
+        for m in make_llm(args.provider, "-", 0, args.base_url).list_models():
+            print(m)
+        return None
     llm = make_llm(args.provider, args.model, args.rpm, args.base_url)
     jllm = make_llm(args.judge_provider or args.provider, args.judge_model or args.model, args.rpm,
                     args.base_url) if not args.no_judge else None
@@ -80,6 +85,9 @@ def run(args) -> Path:
                                    path=res.path, guarded=res.guarded, llm_calls=res.usage.calls,
                                    tokens_in=res.usage.tokens_in, tokens_out=res.usage.tokens_out,
                                    retries=res.usage.retries, error="")
+                    except FatalLLMError as e:
+                        sys.exit(f"\nStopped: {e}\nCheck the API key and model name "
+                                 f"(list models with: python -m benchmark.run --provider {args.provider} --list-models)")
                     except LLMError as e:
                         rec.update(category="ERROR", output="", latency_s=0.0, path="", guarded=False,
                                    llm_calls=0, tokens_in=0, tokens_out=0, retries=0, error=str(e)[:300])
@@ -87,6 +95,8 @@ def run(args) -> Path:
                     if jllm and rec["category"] == "PROGRAMMING" and not rec["error"]:
                         try:
                             rec["judge"], ju = judge(jllm, case["text"], rec["output"])
+                        except FatalLLMError as e:
+                            sys.exit(f"\nStopped: judge model failed: {e}")
                         except LLMError as e:
                             rec["judge"] = {"judge_error": str(e)[:200]}
                     f.write(json.dumps(rec, ensure_ascii=False) + "\n")
@@ -127,8 +137,9 @@ def parse(argv=None):
     p.add_argument("--price-out", type=float, default=0, help="USD per 1M output tokens")
     p.add_argument("--name", help="results folder name; reuse it to resume")
     p.add_argument("--quiet", action="store_true")
+    p.add_argument("--list-models", action="store_true", help="print the provider's model ids and exit")
     a = p.parse_args(argv)
-    if a.provider != "mock" and not a.model:
+    if a.provider != "mock" and not a.model and not a.list_models:
         p.error("--model is required unless --provider mock")
     return a
 
