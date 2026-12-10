@@ -35,13 +35,15 @@ def load_cases(path=CASES, kinds=None, limit=None):
     return rows[:limit] if limit else rows
 
 
-def make_llm(provider, model, rpm, base_url=None):
+def make_llm(provider, model, rpm, base_url=None, reasoning_effort=None, min_tokens=0):
     if provider == "mock":
         return MockLLM()
     if base_url:
         import os
-        return OpenAICompatLLM(model, base_url, os.environ.get("LLM_API_KEY"), rpm=rpm)
-    return OpenAICompatLLM.from_preset(provider, model, rpm=rpm)
+        return OpenAICompatLLM(model, base_url, os.environ.get("LLM_API_KEY"), rpm=rpm,
+                               reasoning_effort=reasoning_effort, min_tokens=min_tokens)
+    return OpenAICompatLLM.from_preset(provider, model, rpm=rpm, reasoning_effort=reasoning_effort,
+                                       min_tokens=min_tokens)
 
 
 def run(args) -> Path:
@@ -49,9 +51,9 @@ def run(args) -> Path:
         for m in make_llm(args.provider, "-", 0, args.base_url).list_models():
             print(m)
         return None
-    llm = make_llm(args.provider, args.model, args.rpm, args.base_url)
+    llm = make_llm(args.provider, args.model, args.rpm, args.base_url, args.reasoning_effort, args.min_tokens)
     jllm = make_llm(args.judge_provider or args.provider, args.judge_model or args.model, args.rpm,
-                    args.base_url) if not args.no_judge else None
+                    args.base_url, args.reasoning_effort, args.min_tokens) if not args.no_judge else None
     cases = load_cases(kinds=args.kinds, limit=args.limit)
     name = args.name or f"{datetime.now():%Y%m%d-%H%M}-{args.provider}-{(args.model or 'mock').split('/')[-1].replace(':', '_')}"
     out = ROOT / "results" / name
@@ -137,6 +139,10 @@ def parse(argv=None):
     p.add_argument("--price-out", type=float, default=0, help="USD per 1M output tokens")
     p.add_argument("--name", help="results folder name; reuse it to resume")
     p.add_argument("--quiet", action="store_true")
+    p.add_argument("--reasoning-effort", choices=["low", "medium", "high"],
+                   help="for reasoning models such as gpt-oss and qwen3")
+    p.add_argument("--min-tokens", type=int, default=0,
+                   help="raise every max_tokens to at least this; reasoning models need ~1024")
     p.add_argument("--list-models", action="store_true", help="print the provider's model ids and exit")
     a = p.parse_args(argv)
     if a.provider != "mock" and not a.model and not a.list_models:

@@ -84,3 +84,30 @@ def test_fatal_http_errors_are_not_retried(monkeypatch):
     with pytest.raises(FatalLLMError):
         OpenAICompatLLM("x", "http://h").complete([{"role": "user", "content": "hi"}])
     assert len(calls) == 1
+
+
+def test_reasoning_options_reach_the_request(monkeypatch):
+    import io
+    import json as _json
+
+    from benchmark.llm import OpenAICompatLLM
+
+    sent = {}
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake(req, timeout):
+        sent.update(_json.loads(req.data))
+        return Resp(_json.dumps({"choices": [{"message": {"content": "<think>hmm</think>OFF_TOPIC"}}],
+                                 "usage": {"prompt_tokens": 3, "completion_tokens": 2}}).encode())
+
+    monkeypatch.setattr("urllib.request.urlopen", fake)
+    c = OpenAICompatLLM("m", "http://h", reasoning_effort="low", min_tokens=1024).complete(
+        [{"role": "user", "content": "x"}], max_tokens=10)
+    assert sent["max_tokens"] == 1024 and sent["reasoning_effort"] == "low"
+    assert c.text == "OFF_TOPIC"

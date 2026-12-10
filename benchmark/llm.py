@@ -55,13 +55,18 @@ class FatalLLMError(LLMError):
 class OpenAICompatLLM:
     def __init__(self, model: str, base_url: str, api_key: str | None = None,
                  temperature: float = 0.0, timeout: float = 120.0,
-                 max_retries: int = 6, rpm: float = 0.0):
+                 max_retries: int = 6, rpm: float = 0.0,
+                 reasoning_effort: str | None = None, min_tokens: int = 0):
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.temperature = temperature
         self.timeout = timeout
         self.max_retries = max_retries
+        # Reasoning models (gpt-oss, qwen3) spend output tokens thinking before they
+        # answer, so a tight max_tokens leaves the answer empty. min_tokens raises it.
+        self.reasoning_effort = reasoning_effort
+        self.min_tokens = min_tokens
         self.min_interval = 60.0 / rpm if rpm > 0 else 0.0
         self._last_call = 0.0
 
@@ -88,8 +93,11 @@ class OpenAICompatLLM:
         self._last_call = time.monotonic()
 
     def complete(self, messages: list[dict], purpose: str = "", max_tokens: int = 400) -> Completion:
-        body = json.dumps({"model": self.model, "messages": messages,
-                           "temperature": self.temperature, "max_tokens": max_tokens}).encode()
+        payload = {"model": self.model, "messages": messages, "temperature": self.temperature,
+                   "max_tokens": max(max_tokens, self.min_tokens)}
+        if self.reasoning_effort:
+            payload["reasoning_effort"] = self.reasoning_effort
+        body = json.dumps(payload).encode()
         headers = {"Content-Type": "application/json", "Accept": "application/json",
                    "User-Agent": "agents-benchmark/1.0"}  # Cloudflare blocks the urllib default (error 1010)
         if self.api_key:
@@ -105,6 +113,7 @@ class OpenAICompatLLM:
                 if "error" in data:  # some providers return 200 with an error body
                     raise LLMError(str(data["error"]))
                 text = data["choices"][0]["message"].get("content") or ""
+                text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)  # raw reasoning output
                 u = data.get("usage") or {}
                 usage.tokens_in = int(u.get("prompt_tokens", 0))
                 usage.tokens_out = int(u.get("completion_tokens", 0))
