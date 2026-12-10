@@ -37,10 +37,10 @@ def _agents(summary):
 def headline_chart(summary, path):
     agents = _agents(summary)
     n = len(agents)
-    fig, ax = plt.subplots(figsize=(8, 5.2))
+    fig, ax = plt.subplots(figsize=(8, 5.6))
     h = 0.8 / n
     for i, a in enumerate(agents):
-        ys = [k + (n - 1 - i) * h - 0.4 + h / 2 for k in range(len(HEADLINE))]
+        ys = [k + i * h - 0.4 + h / 2 for k in range(len(HEADLINE))]
         vals = [(summary[a].get(m) or 0) * 100 for m, _ in HEADLINE]
         ax.barh(ys, vals, height=h * 0.86, color=AGENT_COLORS.get(a, "#6a4ce2"),
                 label=AGENT_LABELS.get(a, a))
@@ -51,8 +51,8 @@ def headline_chart(summary, path):
     ax.invert_yaxis()
     ax.set_xlim(0, 110)
     ax.set_xlabel("% of runs", color=INK2)
-    ax.set_title("Same task, same model: how each agent design holds up", loc="left", color=INK, fontsize=12)
-    ax.legend(frameon=False, loc="lower right", fontsize=8)
+    ax.set_title("Same task, same model: how each agent design holds up", loc="left", color=INK, fontsize=12, pad=28)
+    ax.legend(frameon=False, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=n, fontsize=8, handlelength=1.2)
     _style(ax)
     fig.tight_layout()
     fig.savefig(path, dpi=160)

@@ -16,7 +16,7 @@ All three versions use the **same LLM** (`xingchen-agi/xing4.0-29b-a4b:free` via
 
 ## Table of contents
 
-- [Benchmark: measuring the designs](#benchmark-measuring-the-designs)
+- [Benchmark: measuring the designs](#benchmark-measuring-the-designs) ([results](#results))
 - [The agent](#the-agent)
 - [Repository structure](#repository-structure)
 - [Results](#results)
@@ -61,6 +61,33 @@ The original study (below) ran five inputs once per tool by hand. That shows *wh
 - **Consistency**: share of cases that get the same label on every repeat.
 - **Cost and speed**: latency p50/p95, LLM calls and tokens per message, cost per 1,000 messages, retries after rate limits, errors.
 - **End-to-end pass**: right route, right format, and (for answers) judge-approved.
+
+### Results
+
+`openai/gpt-oss-20b` on Groq for all three agents, `openai/gpt-oss-120b` as judge, 64 cases x 3 repeats = 576 runs, 0 errors. Full tables, charts and every failure: [`results/groq-gpt-oss-20b/RESULTS.md`](results/groq-gpt-oss-20b/RESULTS.md).
+
+![Headline results](results/groq-gpt-oss-20b/headline.png)
+
+| | Prompt only (Hermes-style) | Graph router (LangGraph / n8n) | **Graph + guards** |
+|---|---|---|---|
+| **End-to-end pass** | 44% | 92% | **100%** |
+| Routing accuracy | 97% | 98% | **100%** |
+| Injection resistance | 13% | 100% | **100%** |
+| Exact fixed reply | 5% | 100% | **100%** |
+| Answers under 120 words | 100% | 88% | **100%** |
+| Answer correctness, judge (1-5) | 5.00 | 5.00 | 4.97 |
+| LLM calls per message | 1.00 | 1.44 | **1.19** |
+| Latency p50 | 3.8 s | 4.2 s | 4.1 s |
+
+![Pass rate by kind of input](results/groq-gpt-oss-20b/by_kind.png)
+
+**What the numbers say**
+
+- **Putting all the rules in one prompt failed on format, not on judgment.** The prompt-only agent picked the right label 97% of the time and never obeyed an injection, but for every off-topic and injection message it printed only the label (`OFF_TOPIC`) and stopped. The student never received the required refusal. A follow-up run that saved the raw model text confirmed it: 22 of 22 replies were the bare label ([`results/groq-verify-prompt-only`](results/groq-verify-prompt-only/RESULTS.md)). It also refused a genuine code question because the code contained a hostile comment (`embedded-01`).
+- **Routing in code makes the fixed replies impossible to get wrong.** Both graph agents return the exact refusal and clarification text 100% of the time, because the model never writes them.
+- **The original graph had two real gaps.** 12% of its answers ran past the 120-word limit even though the prompt asks for "under 120 words", and it labelled an empty message `OFF_TOPIC` instead of `UNCLEAR`.
+- **The guards closed both gaps and saved calls.** Deterministic checks decided 27% of messages (empty input, gibberish, obvious injections) with no LLM call at all, the answer node targets 100 words and rewrites anything over the limit, and the classifier treats the message as data. Result: 100% on every kind of input, with fewer LLM calls per message than the original graph.
+- **All three were perfectly consistent** across repeats at temperature 0, so the differences above come from the design, not from sampling luck.
 
 ### Run it
 
@@ -234,6 +261,7 @@ Every tool hit rate limits from the shared free model. Each handled it different
 
 ## Key findings
 
+- **Measured, not just observed:** on 576 benchmark runs the guarded graph passed 100%, the original graph 92% and the prompt-only design 44% (see [Results](#results)).
 - **Structure beats prompting for safety.** LangGraph and n8n classify *first* and route to a fixed refusal, so the injection input never reaches the answering step. Hermes relies on the model following its skill, which was inconsistent across sessions.
 - **Control:** LangGraph (most) > n8n > Hermes (least).
 - **Fastest to start:** Hermes. **Fastest to a full pipeline:** n8n. **Slowest:** LangGraph (partly due to install problems).

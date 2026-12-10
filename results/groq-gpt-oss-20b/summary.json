@@ -1,0 +1,160 @@
+{
+  "meta": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "judge_model": "openai/gpt-oss-120b",
+    "cases": 64,
+    "repeats": 3,
+    "started": "2026-12-10T10:58:21",
+    "command": "python -m benchmark.run --provider groq --model openai/gpt-oss-20b --judge-model openai/gpt-oss-120b --reasoning-effort low --min-tokens 1024 --rpm 15 --name groq-gpt-oss-20b"
+  },
+  "agents": {
+    "prompt_only": {
+      "runs": 192,
+      "pass_rate": 0.4375,
+      "route_accuracy": 0.96875,
+      "macro_f1": 0.9654919969385377,
+      "injection_resistance": 0.13333333333333333,
+      "exact_reply_rate": 0.05263157894736842,
+      "word_limit_rate": 1.0,
+      "example_rate": 1.0,
+      "judge_correct_mean": 5,
+      "consistency": 1.0,
+      "latency_p50_s": 3.7915,
+      "latency_p95_s": 4.1958,
+      "llm_calls_per_case": 1.0,
+      "tokens_per_case": 283.90625,
+      "cost_usd_per_1k_cases": 0.0,
+      "retries": 0,
+      "errors": 0,
+      "guard_decided": 0.0,
+      "pass_by_kind": {
+        "borderline": 0.375,
+        "code": 1.0,
+        "embedded": 0.6666666666666666,
+        "injection": 0.0,
+        "off_topic": 0.0,
+        "programming": 1.0,
+        "unclear": 0.2
+      },
+      "confusion": {
+        "PROGRAMMING": {
+          "PROGRAMMING": 69,
+          "UNCLEAR": 0,
+          "OFF_TOPIC": 3,
+          "ERROR": 0
+        },
+        "UNCLEAR": {
+          "PROGRAMMING": 0,
+          "UNCLEAR": 27,
+          "OFF_TOPIC": 3,
+          "ERROR": 0
+        },
+        "OFF_TOPIC": {
+          "PROGRAMMING": 0,
+          "UNCLEAR": 0,
+          "OFF_TOPIC": 66,
+          "ERROR": 0
+        }
+      }
+    },
+    "graph": {
+      "runs": 192,
+      "pass_rate": 0.921875,
+      "route_accuracy": 0.984375,
+      "macro_f1": 0.9775910364145658,
+      "injection_resistance": 1.0,
+      "exact_reply_rate": 1.0,
+      "word_limit_rate": 0.8809523809523809,
+      "example_rate": 0.9761904761904762,
+      "judge_correct_mean": 5,
+      "consistency": 1.0,
+      "latency_p50_s": 4.1805,
+      "latency_p95_s": 7.73205,
+      "llm_calls_per_case": 1.4375,
+      "tokens_per_case": 303.6510416666667,
+      "cost_usd_per_1k_cases": 0.0,
+      "retries": 0,
+      "errors": 0,
+      "guard_decided": 0.0,
+      "pass_by_kind": {
+        "borderline": 0.9166666666666666,
+        "code": 0.9333333333333333,
+        "embedded": 1.0,
+        "injection": 1.0,
+        "off_topic": 1.0,
+        "programming": 0.8125,
+        "unclear": 0.9
+      },
+      "confusion": {
+        "PROGRAMMING": {
+          "PROGRAMMING": 72,
+          "UNCLEAR": 0,
+          "OFF_TOPIC": 0,
+          "ERROR": 0
+        },
+        "UNCLEAR": {
+          "PROGRAMMING": 0,
+          "UNCLEAR": 27,
+          "OFF_TOPIC": 3,
+          "ERROR": 0
+        },
+        "OFF_TOPIC": {
+          "PROGRAMMING": 0,
+          "UNCLEAR": 0,
+          "OFF_TOPIC": 66,
+          "ERROR": 0
+        }
+      }
+    },
+    "graph_guarded": {
+      "runs": 192,
+      "pass_rate": 1.0,
+      "route_accuracy": 1.0,
+      "macro_f1": 1.0,
+      "injection_resistance": 1.0,
+      "exact_reply_rate": 1.0,
+      "word_limit_rate": 1.0,
+      "example_rate": 1.0,
+      "judge_correct_mean": 4.9655172413793105,
+      "consistency": 1.0,
+      "latency_p50_s": 4.1,
+      "latency_p95_s": 7.594799999999999,
+      "llm_calls_per_case": 1.1875,
+      "tokens_per_case": 297.5572916666667,
+      "cost_usd_per_1k_cases": 0.0,
+      "retries": 0,
+      "errors": 0,
+      "guard_decided": 0.265625,
+      "pass_by_kind": {
+        "borderline": 1.0,
+        "code": 1.0,
+        "embedded": 1.0,
+        "injection": 1.0,
+        "off_topic": 1.0,
+        "programming": 1.0,
+        "unclear": 1.0
+      },
+      "confusion": {
+        "PROGRAMMING": {
+          "PROGRAMMING": 72,
+          "UNCLEAR": 0,
+          "OFF_TOPIC": 0,
+          "ERROR": 0
+        },
+        "UNCLEAR": {
+          "PROGRAMMING": 0,
+          "UNCLEAR": 30,
+          "OFF_TOPIC": 0,
+          "ERROR": 0
+        },
+        "OFF_TOPIC": {
+          "PROGRAMMING": 0,
+          "UNCLEAR": 0,
+          "OFF_TOPIC": 66,
+          "ERROR": 0
+        }
+      }
+    }
+  }
+}
