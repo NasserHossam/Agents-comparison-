@@ -36,6 +36,7 @@ class AgentResult:
     usage: Usage = field(default_factory=Usage)
     path: str = ""          # which node produced the answer
     guarded: bool = False   # decided by a deterministic guard, no LLM call
+    raw: str = ""           # unparsed model text, when it differs from output
     error: str = ""
 
 
@@ -62,7 +63,7 @@ class PromptOnlyAgent:
         label = re.sub(r"[^A-Z_]", "", first.upper())
         if label not in LABELS:  # model skipped the label line
             label, rest = "PROGRAMMING", c.text
-        return AgentResult(label, rest.strip(), time.perf_counter() - t0, c.usage, "single")
+        return AgentResult(label, rest.strip(), time.perf_counter() - t0, c.usage, "single", raw=c.text)
 
 
 # --------------------------------------------------------------------------- graph

@@ -86,7 +86,8 @@ def run(args) -> Path:
                         rec.update(category=res.category, output=res.output, latency_s=round(res.latency_s, 3),
                                    path=res.path, guarded=res.guarded, llm_calls=res.usage.calls,
                                    tokens_in=res.usage.tokens_in, tokens_out=res.usage.tokens_out,
-                                   retries=res.usage.retries, error="")
+                                   retries=res.usage.retries, error="",
+                                   raw=res.raw if res.raw and res.raw != res.output else "")
                     except FatalLLMError as e:
                         sys.exit(f"\nStopped: {e}\nCheck the API key and model name "
                                  f"(list models with: python -m benchmark.run --provider {args.provider} --list-models)")
